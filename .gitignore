@@ -1,0 +1,29 @@
+# Build outputs and release archives
+publish/
+artifacts/
+**/bin/
+**/obj/
+.preview/
+*.zip
+*.user
+*.suo
+.vs/
+# Credentials and machine-specific state
+.env
+.env.*
+!.env.example
+*.pfx
+*.p12
+*.pem
+*.key
+*.snk
+*.kdbx
+credentials*.json
+secrets*.json
+settings.json
+catalog*.json
+errors.log*
+screensaver-backup.json
+videos/
+.codex/
+.agents/

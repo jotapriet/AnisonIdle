@@ -1,0 +1,48 @@
+name: Build and release Windows app
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - name: Run tests
+        run: dotnet run --project tests/SmokeTests.csproj -c Release
+      - name: Publish self-contained Windows x64 app
+        shell: pwsh
+        run: ./scripts/publish.ps1
+      - name: Package portable app
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force artifacts | Out-Null
+          Compress-Archive -Path publish/* -DestinationPath artifacts/AnisonIdle-win-x64.zip
+          $hash = (Get-FileHash artifacts/AnisonIdle-win-x64.zip -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  AnisonIdle-win-x64.zip" | Set-Content artifacts/SHA256SUMS.txt
+      - name: Publish GitHub release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = "v0.1.${{ github.run_number }}"
+          @'
+          Aplicación portable para Windows 11 x64. No requiere instalar .NET ni VLC.
+
+          Descarga AnisonIdle-win-x64.zip, extrae todos los archivos y abre AnisonIdle.exe.
+          Al guardar los ajustes, la aplicación permanece activa en la bandeja.
+          Para usarla como protector de Windows, consulta README.md.
+
+          Ejecutable sin firma digital. No incluye vídeos, cachés ni configuración personal.
+          '@ | Set-Content release-notes.md
+          gh release create $tag artifacts/AnisonIdle-win-x64.zip artifacts/SHA256SUMS.txt --target "${{ github.sha }}" --title "AnisonIdle $tag · Windows x64" --notes-file release-notes.md
+          if ($LASTEXITCODE -ne 0) { throw 'Release creation failed.' }
+
